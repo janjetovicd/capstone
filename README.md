@@ -3,7 +3,8 @@
 Design and development of a modular, wheelchair-integrated motion sensing kit
 and a companion mobile application.
 
-Supervisor: Dr. Carl de Boer (UBC). Client: Dr. Mahsa Khalili (BCIT MAKE+).
+Supervisor: Dr. Carl de Boer (UBC)
+Client: Dr. Mahsa Khalili (BCIT MAKE+)
 
 ## Branches
 
