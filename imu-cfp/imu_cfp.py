@@ -163,7 +163,10 @@ def update_plot(fig, lines_a, lines_g, rows):
     for i in range(3): # i = 0, 1, 2 for x, y, z
         lines_a[i].set_data(x, recent[:, 3 + i] / ACCEL_COUNTS_PER_G)
         lines_g[i].set_data(x, recent[:, 6 + i] / GYRO_COUNTS_PER_DPS)
-    fig.axes[0].set_title(f"Live IMU data   |   {len(rows)} samples", loc="left")
+    n_rate = min(len(rows), TARGET_HZ)                       # look at the last ~1 s of samples
+    span_s = (rows[-1][1] - rows[-n_rate][1]) / 1e6          # time they covered, by the Arduino's clock
+    rate = (n_rate - 1) / span_s if span_s > 0 else 0        # samples per second
+    fig.axes[0].set_title(f"Live IMU data   |   {rate:.0f} Hz   |   {len(rows)} samples", loc="left")
     fig.canvas.draw_idle()
     plt.pause(0.001) # gives the window a moment to actually redraw
 
@@ -190,6 +193,7 @@ def record(port, seconds, show_plot):
 
     rows = []
     frames = []
+    fig = lines_a = lines_g = None
     if show_plot:
         fig, lines_a, lines_g = setup_plot()
     t0 = time.perf_counter() # laptop clock: high resolution and never jumps
@@ -208,16 +212,18 @@ def record(port, seconds, show_plot):
             if seconds and now >= seconds:
                 break
             if show_plot and rows and now - last_draw >= PLOT_EVERY_S:
-                if not plt.fignum_exists(fig.number): # the plot window was closed
+                if not plt.get_fignums(): # no plot window open, therefore it was closed
                     break
                 update_plot(fig, lines_a, lines_g, rows)
                 frames.append([time.perf_counter() - t0, rows[-1][1]])
                 last_draw = now
-            if rows and now - last_print >= 1: # one status line per second in the terminal
+            if rows and now - last_print >= 1:   # one status line per second in the terminal
                 r = rows[-1]
-                print(f"{now:6.1f} s  {len(rows):6d} samples   accel = "
-                      f"({r[3]/ACCEL_COUNTS_PER_G:+.2f}, {r[4]/ACCEL_COUNTS_PER_G:+.2f}, {r[5]/ACCEL_COUNTS_PER_G:+.2f}) g   gyro = "
-                      f"({r[6]/GYRO_COUNTS_PER_DPS:+6.1f}, {r[7]/GYRO_COUNTS_PER_DPS:+6.1f}, {r[8]/GYRO_COUNTS_PER_DPS:+6.1f}) deg/s")
+                last_second = [row for row in rows if row[0] >= now - 1]   # samples that arrived in the last second
+                missed = (r[2] - rows[0][2] + 1) - len(rows)               # sample numbers that never arrived so far
+                print(f"{now:6.1f} s  {len(last_second):3d} Hz  missed {missed}   accel = "
+                        f"({r[3]/ACCEL_COUNTS_PER_G:+.2f}, {r[4]/ACCEL_COUNTS_PER_G:+.2f}, {r[5]/ACCEL_COUNTS_PER_G:+.2f}) g   gyro = "
+                        f"({r[6]/GYRO_COUNTS_PER_DPS:+6.1f}, {r[7]/GYRO_COUNTS_PER_DPS:+6.1f}, {r[8]/GYRO_COUNTS_PER_DPS:+6.1f}) deg/s")
                 last_print = now
             if not show_plot:
                 time.sleep(0.005) # without the plot, avoid spinning the CPU at 100%

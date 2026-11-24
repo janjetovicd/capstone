@@ -15,8 +15,8 @@
   We send raw counts on purpose: the client wants raw data, and whole numbers
   are shorter and faster to print than decimals.
 
-  Wiring (Uno R3 <- Qwiic jumper cable):
-    black -> GND, red -> 3.3V, blue -> A4 (SDA), yellow -> A5 (SCL)
+  Wiring (Uno R3 <- soldered header pins + jumper wires):
+  GND -> GND, VIN -> 3.3V, SDA -> A4, SCL -> A5
 
   Library: "SparkFun 9DoF IMU Breakout - ICM 20948" (Arduino Library Manager)
 */

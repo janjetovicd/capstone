@@ -9,7 +9,7 @@ One ICM-20948 IMU on an Arduino Uno R3, sending data over USB to a laptop that s
 
 ## Wiring
 
-Header pins are soldered into the four I2C holes on the left side of the IMU board, then connected to the Uno with female-to-male jumper wires. Leave every other pin unconnected.
+Header pins are soldered into the four I2C holes on the left side of the IMU board, then connected to the Uno with female-to-male jumper wires.
 
 | IMU pin | Uno R3 pin |
 |---|---|
