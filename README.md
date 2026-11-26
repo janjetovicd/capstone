@@ -45,7 +45,7 @@ Options: `--seconds 60` stops automatically, `--no-plot` turns off the live plot
 | R10 Screen delay, sample read → on screen, 95th percentile | ≤ 1 s |
 | R17 Every sample time-stamped in the CSV | pass |
 
-Not tested in this prototype: wireless transfer (R11), and several sensors and their timing (R8, R9). Those come with the XIAO nRF52840 Sense version. Thresholds are at the top of `imu_cfp.py`.
+Not tested in this prototype: wireless transfer (R11), and several sensors and their timing (R8, R9). Those come with the XIAO nRF52840 Sense version. See `README_XIAO.md`. Thresholds are at the top of `imu_cfp.py`.
 
 ## Notes
 
