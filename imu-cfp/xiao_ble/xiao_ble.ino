@@ -34,6 +34,7 @@ const uint8_t REG_WHO_AM_I = 0x0F;       // reads 0x6A
 const uint8_t REG_CTRL1_XL = 0x10;       // accel settings
 const uint8_t REG_CTRL2_G = 0x11;        // gyro settings
 const uint8_t REG_CTRL3_C = 0x12;        // general settings
+const uint8_t REG_CTRL8_XL = 0x17;       // accel filter settings
 const uint8_t REG_OUTX_L_G = 0x22;       // start of data: gyro x,y,z then accel x,y,z
 
 // BLE IDs, must match imu_ble.py
@@ -103,9 +104,10 @@ uint8_t imuRead(uint8_t reg) {
 }
 
 /*
-  Turns on the IMU and sets its ranges.
+  Turns on the IMU, sets its ranges and the accelerometer's low-pass filter,
+  then reads the settings back to check the chip really took them.
   Parameters: none
-  Returns: true if the IMU was found and set up
+  Returns: true if the IMU was found and every setting was accepted
 */
 bool setupImu() {
   // The IMU has its own power pin (P1.08), set to high drive like Seeed's library does
@@ -122,10 +124,19 @@ bool setupImu() {
   Wire1.setClock(400000); // fast I2C so each read takes well under 1 ms
 
   if (imuRead(REG_WHO_AM_I) != 0x6A) return false;
-  // Sensor runs at 416 Hz inside, so every 10 ms read gets a fresh value
-  return imuWrite(REG_CTRL3_C, 0x44)     // keep bytes of one value together, auto-increment
-      && imuWrite(REG_CTRL1_XL, 0x64)    // accel 416 Hz, ±16 g
-      && imuWrite(REG_CTRL2_G, 0x6C);    // gyro 416 Hz, ±2000 deg/s
+  // The sensor runs faster inside than we read it (208 / 416 Hz vs 100 Hz), so every
+  // 10 ms read gets a fresh value.
+  // Accel low-pass filter (anti-aliasing): we sample at 100 Hz, so anything above 50 Hz
+  // (e.g. floor vibration) would fold back as fake slower motion. LPF2 at ODR/9 =
+  // 208/9 = ~23 Hz removes it before we read. (Datasheet tables 52 and 73.)
+  bool written = imuWrite(REG_CTRL3_C, 0x44)    // keep bytes of one value together, auto-increment
+              && imuWrite(REG_CTRL1_XL, 0x54)   // accel 208 Hz, ±16 g
+              && imuWrite(REG_CTRL8_XL, 0xC0)   // accel LPF2 on, cut-off ODR/9 (~23 Hz)
+              && imuWrite(REG_CTRL2_G, 0x6C);   // gyro 416 Hz, ±2000 deg/s
+  return written
+      && imuRead(REG_CTRL1_XL) == 0x54
+      && imuRead(REG_CTRL8_XL) == 0xC0
+      && imuRead(REG_CTRL2_G) == 0x6C;
 }
 
 /*
@@ -264,15 +275,15 @@ void setup() {
   analogReference(AR_INTERNAL);  // 0-3.6 V
   analogReadResolution(12);
 
-  // Keep trying until the IMU answers
+  // Keep trying until the IMU answers and accepts its settings
   while (!setupImu()) {
-    Serial.println("# IMU not found");
+    Serial.println("# IMU not found, or it didn't accept its settings");
     delay(500);
   }
 
   setupBle();
   startClock();  // after Bluefruit.begin(), the crystal request needs the BLE stack running
-  Serial.println("# " NODE_NAME " ready: 100 Hz, +-16 g, +-2000 dps");
+  Serial.println("# " NODE_NAME " ready: 100 Hz, +-16 g, +-2000 dps, accel low-pass ~23 Hz (settings checked)");
   nextSampleUs = nodeMicros();
 }
 
